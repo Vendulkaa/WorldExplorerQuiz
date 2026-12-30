@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>World Explorer Quiz</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.11.2/lib/p5.min.js"></script>
+
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #060c18;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        color: #f8fafc;
+      }
+
+      #bg-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+      }
+
+      #game-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        box-sizing: border-box;
+      }
+
+      #game-layer canvas {
+        display: block;
+        max-width: calc(100vw - 32px);
+        max-height: calc(100vh - 32px);
+        width: auto;
+        height: auto;
+        aspect-ratio: 4 / 3;
+        border-radius: 16px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+      }
+
+      /* Top-left: speaker-only toggle + collapsible auth */
+      #top-left-bar {
+        position: fixed;
+        top: 20px;
+        left: 20px;
+        z-index: 65;
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        max-width: calc(100vw - 380px);
+      }
+
+      #bg-music-toggle {
+        width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border-radius: 12px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(30, 64, 175, 0.92);
+        color: #f8fafc;
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+      }
+
+      #bg-music-toggle.is-muted {
+        background: rgba(71, 85, 105, 0.92);
+      }
+
+      #auth-box {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 9px 12px;
+        border-radius: 14px;
+        background: rgba(15, 23, 42, 0.88);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        backdrop-filter: blur(8px);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      }
+
+      .auth-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      #auth-status {
+        appearance: none;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        font-size: 13px;
+        font-weight: 700;
+        color: #38bdf8;
+        cursor: pointer;
+        text-align: left;
+      }
+
+      #auth-status:hover {
+        text-decoration: underline;
+      }
+
+      #btn-toggle-auth {
+        appearance: none;
+        width: 24px;
+        height: 24px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border-radius: 7px;
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        background: rgba(30, 41, 59, 0.9);
+        color: #e2e8f0;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      #auth-body {
+        display: none;
+        flex-direction: column;
+        gap: 8px;
+        padding-top: 2px;
+      }
+
+      #auth-box.is-expanded #auth-body {
+        display: flex;
+      }
+
+      #auth-form {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      #auth-box input {
+        width: 190px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(2, 6, 23, 0.85);
+        color: #f8fafc;
+        font-size: 12px;
+        box-sizing: border-box;
+      }
+
+      .auth-actions {
+        display: flex;
+        gap: 6px;
+      }
+
+      #auth-box button.auth-action-btn,
+      #btn-logout {
+        padding: 6px 10px;
+        border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(30, 41, 59, 0.95);
+        color: #f8fafc;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      /* Top-right: leaderboard */
+      #leaderboard-box {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 65;
+        width: 310px;
+        max-width: calc(100vw - 40px);
+        padding: 12px 14px;
+        border-radius: 16px;
+        background: rgba(15, 23, 42, 0.84);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        backdrop-filter: blur(10px);
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+        box-sizing: border-box;
+      }
+
+      .lb-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .lb-title {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 800;
+        color: #f8fafc;
+      }
+
+      #btn-toggle-lb {
+        padding: 5px 10px;
+        border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(15, 118, 110, 0.9);
+        color: #f8fafc;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      #leaderboard-panel {
+        max-height: 240px;
+        overflow-y: auto;
+        font-size: 12px;
+        line-height: 1.4;
+      }
+
+      /* Lower-center: main menu so the globe stays visible */
+      #menu-box {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 14px;
+        padding: 24px 24px 56px;
+        box-sizing: border-box;
+        pointer-events: none;
+      }
+
+      .menu-card {
+        pointer-events: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        min-width: 300px;
+        max-width: 420px;
+        width: 100%;
+        padding: 20px 26px;
+        border-radius: 20px;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        backdrop-filter: blur(10px);
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+        box-sizing: border-box;
+      }
+
+      .menu-header {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+      }
+
+      .menu-title {
+        margin: 0;
+        color: #f8fafc;
+        font-size: 25px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        text-align: center;
+      }
+
+      #btn-star-info {
+        width: 30px;
+        height: 30px;
+        flex: 0 0 30px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        background: rgba(30, 41, 59, 0.94);
+        color: #38bdf8;
+        font-size: 15px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background 0.15s ease, transform 0.15s ease;
+      }
+
+      #btn-star-info:hover {
+        background: rgba(51, 65, 85, 0.98);
+        transform: translateY(-1px);
+      }
+
+      #star-info-panel {
+        display: none;
+        width: 100%;
+        max-height: 165px;
+        overflow-y: auto;
+        padding: 10px 13px;
+        border-radius: 12px;
+        background: rgba(2, 6, 23, 0.84);
+        border: 1px solid rgba(56, 189, 248, 0.3);
+        font-size: 12px;
+        line-height: 1.4;
+        color: #e2e8f0;
+        box-sizing: border-box;
+      }
+
+      #star-info-panel.is-open {
+        display: block;
+      }
+
+      #star-info-panel h3 {
+        margin: 0 0 5px;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #38bdf8;
+      }
+
+      #star-info-panel ul {
+        margin: 0;
+        padding-left: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .menu-buttons {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: 100%;
+      }
+
+      .menu-btn {
+        width: 100%;
+        padding: 10px 18px;
+        border-radius: 12px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(30, 41, 59, 0.94);
+        color: #f8fafc;
+        font-weight: 700;
+        font-size: 14.5px;
+        cursor: pointer;
+        transition: background 0.15s ease, transform 0.15s ease;
+      }
+
+      .menu-btn:hover {
+        background: rgba(51, 65, 85, 0.98);
+        transform: translateY(-1px);
+      }
+
+      .menu-btn-map {
+        background: rgba(14, 116, 144, 0.92);
+        border-color: rgba(125, 211, 252, 0.45);
+      }
+
+      .menu-btn-map:hover {
+        background: rgba(2, 132, 199, 0.98);
+      }
+
+      /* Hide floating top panels during active gameplay */
+      body.is-playing #top-left-bar,
+      body.is-playing #leaderboard-box {
+        display: none;
+      }
+
+      body.is-playing #game-layer {
+        padding-top: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="bg-layer"></div>
+
+    <div id="top-left-bar">
+      <button
+        id="bg-music-toggle"
+        type="button"
+        aria-label="Toggle background music"
+        title="Toggle background music"
+        onclick="window.bgMusic && window.bgMusic.toggle()"
+      >
+        🔊
+      </button>
+
+      <div id="auth-box">
+        <div class="auth-header">
+          <button id="auth-status" type="button" aria-expanded="false">Signed out</button>
+          <button
+            id="btn-toggle-auth"
+            type="button"
+            aria-label="Minimize or expand login"
+            title="Minimize / expand"
+          >
+            ▾
+          </button>
+        </div>
+
+        <div id="auth-body">
+          <div id="auth-form">
+            <input id="auth-username" type="text" placeholder="Username" />
+            <input id="auth-email" type="email" placeholder="Email" />
+            <input id="auth-password" type="password" placeholder="Password" />
+            <div class="auth-actions">
+              <button id="btn-login" class="auth-action-btn" type="button">Log in</button>
+              <button id="btn-signup" class="auth-action-btn" type="button">Sign up</button>
+            </div>
+          </div>
+          <button id="btn-logout" type="button" style="display: none;">Log out</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="leaderboard-box">
+      <div class="lb-header">
+        <h2 class="lb-title">🏆 Leaderboard</h2>
+        <button id="btn-toggle-lb" type="button">Hide / Show</button>
+      </div>
+      <div id="leaderboard-panel">Loading leaderboard...</div>
+    </div>
+
+    <div id="menu-box">
+      <div class="menu-card">
+        <div class="menu-header">
+          <h1 class="menu-title">World Explorer Quiz</h1>
+          <button
+            id="btn-star-info"
+            type="button"
+            aria-expanded="false"
+            aria-controls="star-info-panel"
+            aria-label="Star rating system info"
+            title="Star rating system info"
+          >
+            i
+          </button>
+        </div>
+
+        <div id="star-info-panel" role="region" aria-label="Star rating explanation">
+          <h3>How the Star System Works</h3>
+          <ul>
+            <li>Each country or item in a mode can earn up to <strong>3 stars</strong> (0–3 ★).</li>
+            <li>Answering correctly builds up your mastery progress and contributes to your leaderboard rank.</li>
+            <li>After <strong>7 days</strong> without a correct answer on an item, stars begin to decay by <strong>1 star every 14 days</strong> (down to 0).</li>
+            <li>Revisit older items to refresh their timer and restore full mastery.</li>
+          </ul>
+        </div>
+
+        <div class="menu-buttons">
+          <button
+            type="button"
+            class="menu-btn"
+            onclick="window.startQuizMode && window.startQuizMode(1)"
+          >
+            🏳️ Flags
+          </button>
+          <button
+            type="button"
+            class="menu-btn"
+            onclick="window.startQuizMode && window.startQuizMode(2)"
+          >
+            🏛️ Capitals
+          </button>
+          <button
+            type="button"
+            class="menu-btn"
+            onclick="window.startQuizMode && window.startQuizMode(3)"
+          >
+            🗣️ Greetings
+          </button>
+          <button
+            id="btn-open-map"
+            type="button"
+            class="menu-btn menu-btn-map"
+            onclick="window.worldMapView && window.worldMapView.open()"
+          >
+            🗺️ Map
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="game-layer"></div>
+
+    <script src="leaderboard.js"></script>
+    <script src="world-map.js"></script>
+    <script src="sketch.js"></script>
+    <script>
+      (() => {
+        const musicBtn = document.getElementById("bg-music-toggle");
+        if (musicBtn) {
+          const syncSpeakerOnly = () => {
+            const isMuted =
+              musicBtn.classList.contains("is-muted") ||
+              musicBtn.textContent.includes("🔇") ||
+              window.bgMusic?.enabled === false;
+            const icon = isMuted ? "🔇" : "🔊";
+            if (musicBtn.textContent !== icon) {
+              musicBtn.textContent = icon;
+            }
+          };
+
+          syncSpeakerOnly();
+
+          const observer = new MutationObserver(syncSpeakerOnly);
+          observer.observe(musicBtn, {
+            childList: true,
+            characterData: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["class"],
+          });
+        }
+
+        const authBox = document.getElementById("auth-box");
+        const statusBtn = document.getElementById("auth-status");
+        const toggleBtn = document.getElementById("btn-toggle-auth");
+        const client = window.leaderboardClient;
+
+        let isExpanded = false;
+
+        const applyAuthCollapse = (expanded) => {
+          isExpanded = Boolean(expanded);
+          if (authBox) authBox.classList.toggle("is-expanded", isExpanded);
+          if (statusBtn) statusBtn.setAttribute("aria-expanded", String(isExpanded));
+          if (toggleBtn) toggleBtn.textContent = isExpanded ? "−" : "▾";
+          if (client) {
+            client.authExpanded = isExpanded;
+            client.renderAuthState?.();
+          }
+          if (isExpanded && !client?.user) {
+            document.getElementById("auth-email")?.focus();
+          }
+        };
+
+        applyAuthCollapse(false);
+
+        statusBtn?.addEventListener("click", () => {
+          applyAuthCollapse(!isExpanded);
+        });
+
+        toggleBtn?.addEventListener("click", (e) => {
+          e.stopPropagation();
+          applyAuthCollapse(!isExpanded);
+        });
+
+        document.addEventListener("click", (e) => {
+          if (isExpanded && authBox && !authBox.contains(e.target)) {
+            applyAuthCollapse(false);
+          }
+        });
+
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && isExpanded) {
+            applyAuthCollapse(false);
+          }
+        });
+
+        const starInfoBtn = document.getElementById("btn-star-info");
+        const starInfoPanel = document.getElementById("star-info-panel");
+
+        starInfoBtn?.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const nextOpen = !starInfoPanel?.classList.contains("is-open");
+          starInfoPanel?.classList.toggle("is-open", Boolean(nextOpen));
+          starInfoBtn.setAttribute("aria-expanded", String(Boolean(nextOpen)));
+        });
+
+        document.addEventListener("click", (e) => {
+          if (
+            starInfoPanel?.classList.contains("is-open") &&
+            !starInfoPanel.contains(e.target) &&
+            e.target !== starInfoBtn
+          ) {
+            starInfoPanel.classList.remove("is-open");
+            starInfoBtn?.setAttribute("aria-expanded", "false");
+          }
+        });
+
+        const menuBox = document.getElementById("menu-box");
+        if (menuBox) {
+          const syncPlayingState = () => {
+            const style = window.getComputedStyle(menuBox);
+            const isHidden =
+              menuBox.hidden ||
+              menuBox.classList.contains("is-hidden") ||
+              style.display === "none" ||
+              style.visibility === "hidden" ||
+              Number(style.opacity) === 0;
+            document.body.classList.toggle("is-playing", isHidden);
+            if (isHidden && isExpanded) {
+              applyAuthCollapse(false);
+            }
+            if (isHidden && starInfoPanel?.classList.contains("is-open")) {
+              starInfoPanel.classList.remove("is-open");
+              starInfoBtn?.setAttribute("aria-expanded", "false");
+            }
+          };
+
+          syncPlayingState();
+          new MutationObserver(syncPlayingState).observe(menuBox, {
+            attributes: true,
+            attributeFilter: ["style", "class", "hidden"],
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
